@@ -230,6 +230,7 @@ create table public.purchase_orders (
   total_amount_foreign numeric(18,2) not null default 0,
   created_at timestamptz not null default now(),
   unique (organization_id, order_number),
+  unique (id, organization_id),
   foreign key (business_unit_id, organization_id)
     references public.business_units(id, organization_id),
   foreign key (supplier_id, organization_id)
@@ -261,6 +262,7 @@ create table public.shipments (
   departure_date date,
   arrival_date date,
   status text not null default 'pending',
+  unique (id, organization_id),
   foreign key (purchase_order_id, organization_id)
     references public.purchase_orders(id, organization_id)
 );
@@ -312,6 +314,7 @@ create table public.sales_orders (
   discount_npr numeric(18,2) not null default 0,
   total_npr numeric(18,2) not null default 0,
   unique (organization_id, order_number),
+  unique (id, organization_id),
   foreign key (business_unit_id, organization_id)
     references public.business_units(id, organization_id),
   foreign key (customer_id, organization_id)
@@ -375,6 +378,7 @@ create table public.journal_entries (
   posted_at timestamptz,
   created_by uuid references public.user_profiles(id),
   unique (organization_id, entry_number),
+  unique (id, organization_id),
   foreign key (business_unit_id, organization_id)
     references public.business_units(id, organization_id),
   foreign key (period_id, organization_id)

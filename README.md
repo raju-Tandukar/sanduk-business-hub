@@ -1,102 +1,53 @@
 # Sanduk Business Hub
 
-A cloud-based business management foundation for:
-- Sanduk Online Store (retail and wholesale)
-- Sanduk Trading (international sourcing and imports)
+Cloud-ready multi-division business management foundation for Sanduk Online Store and Sanduk Trading.
 
-The initial release uses a Next.js App Router application and Supabase/PostgreSQL.
+## Stack
+- Next.js 15 / React 19 / TypeScript
+- Supabase Auth + PostgreSQL + Row Level Security
+- Shared organization, product catalog, inventory and accounting
+- NPR primary currency; CNY and USD supported
 
-## Requirements
+## Local development (macOS)
+1. Install Node.js 20 LTS or newer and Git.
+2. Copy `.env.example` to `.env.local`.
+3. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from Supabase Dashboard > Project Settings > API.
+4. Install dependencies: `npm install`.
+5. Start the app: `npm run dev`.
+6. Open http://localhost:3000.
 
-- Node.js 20.9 or newer
-- npm
-- Git
-- A Supabase account and a new Supabase project
-- A GitHub account
+## Database migrations
+Apply in this order in the Supabase SQL Editor:
+1. `supabase/migrations/0001_foundation.sql` (already applied in the existing project).
+2. `supabase/migrations/0002_auth_permissions.sql`.
 
-## 1. Run locally
+The second migration adds tenant-safe user-role assignments, organization permission helpers and RLS policies. It also restores nullable business_unit_id for organization-wide roles. Do not skip it. RLS enabled without policies means application queries are denied.
 
-```bash
-npm install
-cp .env.example .env.local
-npm run dev
-```
+## Create the first administrator
+1. In Supabase Dashboard > Authentication > Users, create/invite the intended administrator.
+2. Copy that user's UUID.
+3. Open `supabase/setup/0003_bootstrap_sanduk.sql` and replace the zero UUID (`00000000-0000-0000-0000-000000000000`) with the UUID and edit `v_admin_name`.
+4. Run the script once in Supabase SQL Editor.
+5. The script creates Sanduk, Sanduk Online Store, Sanduk Trading, an Owner role, all permissions and the first admin profile.
+6. Sign in at `/login` using that Auth user's credentials.
 
-Open http://localhost:3000.
+Do not enable unrestricted public sign-up. New team members should be invited by an authorized administrator and provisioned with a profile and role assignment through a trusted administrative workflow.
 
-The dashboard currently uses clearly labelled placeholder metrics. It does not yet read live business data.
+## Security notes
+- Only the Supabase publishable/anon key is used by the app. Never expose a service-role key in browser code or a `NEXT_PUBLIC_*` variable.
+- The app validates sessions with `auth.getUser()` and refreshes cookies in `middleware.ts`.
+- Organization membership is derived from the authenticated user's active `user_profiles` row, not from a client-supplied organization ID.
+- RLS policies protect organization data; role grants are checked in PostgreSQL.
+- The initial owner role has the wildcard permission. Do not grant `*` to ordinary staff roles.
+- The initial policy set grants organization members read access to shared operational data; writes require the corresponding permission code. Review finer business-unit restrictions before adding staff accounts.
 
-## 2. Create Supabase project
+## Verification
+After applying migrations and bootstrap:
+- Sign in at `/login`.
+- `/dashboard` should display Sanduk and both business units.
+- Sign out, then confirm `/dashboard` redirects to `/login`.
+- In Supabase SQL Editor, verify that the profile and role assignment exist.
+- Test data access using a non-owner account before inviting real staff.
 
-1. Create a new project in the Supabase dashboard.
-2. Save the project URL and publishable/anon key.
-3. Copy `.env.example` to `.env.local`.
-4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-5. Open Supabase SQL Editor.
-6. Apply `supabase/migrations/0001_foundation.sql`.
-
-**Security:** This foundation enables RLS but deliberately creates no permissive policies. Do not add production data or expose tables to users until organization membership, authorization functions and RLS policies are implemented and tested. Never put a service-role key in a browser environment variable.
-
-## 3. Health check
-
-With the app running, visit:
-
-`http://localhost:3000/api/health`
-
-Expected response includes `"status": "ok"`.
-
-## 4. Create GitHub repository
-
-Create an empty private repository named `sanduk-business-hub`, then:
-
-```bash
-git init
-git add .
-git commit -m "Initial Sanduk Business Hub foundation"
-git branch -M main
-git remote add origin https://github.com/YOUR_GITHUB_USERNAME/sanduk-business-hub.git
-git push -u origin main
-```
-
-Replace `YOUR_GITHUB_USERNAME` with your GitHub username.
-
-## 5. Currency policy
-
-- Base/reporting currency: NPR
-- Supported transaction currencies: NPR, CNY and USD
-- Persist the exchange rate used on each foreign-currency transaction.
-- Store accounting ledger values in NPR while retaining original transaction currency and amount.
-- Never silently replace historical exchange rates with current rates.
-
-## 6. Current scope
-
-Included:
-- Responsive admin dashboard shell
-- Online Store and Trading division overview
-- Navigation placeholders for core modules
-- Supabase client helper
-- Health-check API
-- Initial multi-division PostgreSQL schema
-- NPR/CNY/USD organization currency defaults
-
-Not yet implemented:
-- Login UI and complete server-side session handling
-- Organization onboarding and first-admin bootstrap
-- RLS authorization policies
-- Product, supplier and order CRUD
-- Inventory posting/reservation functions
-- Accounting posting engine
-- Storefront checkout
-- External channel integrations
-
-These are planned follow-on tasks. The SQL migration is a starting schema, not production-ready accounting or inventory software.
-
-## 7. Suggested next milestones
-
-1. Secure organization bootstrap and RLS policies.
-2. Authentication and user/role administration.
-3. Product and category management.
-4. Stock ledger and safe reservation functions.
-5. Supplier and purchase order workflows.
-6. Sales, invoicing and accounting posting.
-7. Public storefront and integrations.
+### Permission scope in this milestone
+The initial `has_permission()` helper accepts organization-wide role assignments only (`business_unit_id IS NULL`). Unit-specific assignments are deliberately fail-closed and do not grant access yet. This avoids accidentally allowing a user assigned to one division to access every division through tables that do not yet carry business-unit ownership. A later authorization increment should add table-specific business-unit checks before unit-scoped roles are issued.
